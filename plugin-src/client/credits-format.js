@@ -47,6 +47,16 @@
  */
 
 /**
+ * 配额读数夹取（0–100）的**唯一实现**住在 `quota-format.js`。
+ *
+ * 这里 import 它、而不是再写一份 `Math.max(0, Math.min(100, ...))`，是为了让
+ * {@link formatQuota} 与 `quota-format.js` 的 `formatQuotaPercent` 对同一份上游
+ * 读数**逐字同口径**（见 {@link formatQuota} 注释）。依赖是单向的
+ * （`quota-format.js` 不 import 本模块），无循环。
+ */
+import { quotaPercentValue } from './quota-format.js';
+
+/**
  * 把积分余额格式化成一行文案。
  *
  * 保留两位小数：服务端下发的精确值就是两位（如 247.87），而整数版字段
@@ -112,10 +122,19 @@ export const QUOTA_UNIT = '%';
  *
  * 取整后加 `%`：`95%`。四舍五入与 `quota-format.js` 的
  * `formatQuotaPercent` 同口径（同一份上游读数，两个界面不能显示出两个数）。
+ *
+ * ⚠️ **夹取**（真实缺陷）：本函数原样 `Math.round(value)`，上界溢出会显示
+ * `120%`、下界溢出会显示 `-5%`；而 `formatQuotaPercent` 先把读数夹到 0–100
+ * 再取整。于是同一份读数在**设置页**（`formatQuotaPercent` ⇒ `100%`）与
+ * **用量徽标**（本函数 ⇒ `120%`）显示两个数，正是本文件头「口径只有一份」
+ * 铁律要防的事。修法是复用 `quotaPercentValue`（`quota-format.js` 里夹取的
+ * 唯一实现），既补上夹取又保证两处逐字同源 —— 夹取规则将来要改也只改一处。
+ *
+ * 非数值 / 非有限数仍返回 `null`（调用方据此显示 `?`），语义不变。
  */
 export function formatQuota(value) {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
-  return `${Math.round(value)}%`;
+  return `${Math.round(quotaPercentValue(value))}%`;
 }
 
 /**

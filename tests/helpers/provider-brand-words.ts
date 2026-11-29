@@ -91,5 +91,16 @@ export const BRAND_WORDS: readonly string[] = [
 /** 文案里命中的渠道词（空数组 = 没有枚举渠道名）。 */
 export function channelNameHits (text: string): string[] {
   const haystack = text.toLocaleLowerCase()
-  return BRAND_WORDS.filter((word) => haystack.includes(word.toLocaleLowerCase()))
+  return BRAND_WORDS.filter((word) => {
+    const needle = word.toLocaleLowerCase()
+    // ⚠️ 2026-11-29：纯 ASCII 短品牌词（如 EAC）必须用**词边界**匹配。
+    //    早先用裸 includes，"EAC" 会命中 DETAIL.md 里的普通英文词 "each"
+    //    ⇒ 新增 EAC 渠道后「文档不枚举渠道名」判据假红。中文品牌词仍用
+    //    子串匹配（中文没有词边界，且「智谱」这类词本身就是完整命中）。
+    if (/^[\x00-\x7f]+$/.test(needle)) {
+      const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      return new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, 'i').test(text)
+    }
+    return haystack.includes(needle)
+  })
 }

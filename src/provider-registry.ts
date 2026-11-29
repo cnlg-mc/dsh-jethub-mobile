@@ -1193,6 +1193,28 @@ export const PROVIDER_REGISTRY: readonly ProviderDescriptor[] = Object.freeze([
   },
 
   {
+    // EAC（协付渠道）—— 骨架移植自 dsh-our-free-model 的 EAC 协付线。
+    // ⚠️⚠️ **运行时未验证**：EAC 需要 bearer 凭据 + 设备码登录 + 第三方中继，
+    //    当前没有真实上游凭据，无法真机核对。这里只登记结构元数据；模型目录 /
+    //    积分 / 探测 / RPC / 客户端接线尚未完成（见交付清单）。
+    //    `channel: false` 是**诚实标记**：本渠道目前没有接入完整推理链路，
+    //    与 doubao「UI 先行阶段」同型 —— 翻 `true` 会点燃
+    //    `refresh-targets-derived.spec.ts` 的「channel ⇒ 必须有 modelAdapters」
+    //    守卫，而骨架尚无可用的远端凭据目录。
+    // · `credits: { balance: false, dailyCheckin: false }`：协付线没有余额 /
+    //    签到端点（用量由中继侧结算，插件侧读不到），默认关闭避免发必然失败的请求。
+    // · 不设 `settingsNamespace` / `rateLimit` / `permanentLock` / `usesExpiryWindow`
+    //    / `creditPackages` / `accountTest`：全部走默认，与「上游未实测、不编造」
+    //    的口径一致，也避免扰动那些按精确名单断言的既有守卫。
+    id: 'eac',
+    label: 'EAC (协付)',
+    displayName: 'EAC (协付)',
+    logoClass: 'eac',
+    credits: { balance: false, dailyCheckin: false },
+    channel: false,
+  },
+
+  {
     // 腾讯 Marvis（2026-11-09 接入）。
     //
     // ## 为什么只有一条模型

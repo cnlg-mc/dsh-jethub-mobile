@@ -47,8 +47,15 @@ export function formatNextRunAt(at, nowMs = Date.now()) {
   const sameDay = d.getFullYear() === today.getFullYear()
     && d.getMonth() === today.getMonth()
     && d.getDate() === today.getDate();
-  const hours = Math.floor(diff / 3_600_000);
-  const mins = Math.round((diff % 3_600_000) / 60_000);
+  // ⚠️ 必须先把**总分钟**四舍五入，再拆成小时/分钟。
+  // 旧写法 `hours = floor(diff/3600000)` + `mins = round(diff%3600000/60000)`
+  // 在「分钟进位到 60」时互不通知：diff=7199000（1h59m59s）会得到
+  // `1 小时 60 分后`、diff=3599000（59m59s）会得到 `60 分后` —— 用户读不懂的
+  // 荒谬文案（这俩都出现在宿主整点前后几秒，恰恰是最常见的时刻）。
+  // 先 round 总数：7199000 → 120 分 → 2 小时 0 分；3599000 → 60 分 → 1 小时 0 分。
+  const totalMins = Math.round(diff / 60_000);
+  const hours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
   const away = hours > 0 ? `${hours} 小时 ${mins} 分后` : `${mins} 分后`;
   return `${sameDay ? '今天' : '明天'} ${hh}:${mm}（${away}）`;
 }

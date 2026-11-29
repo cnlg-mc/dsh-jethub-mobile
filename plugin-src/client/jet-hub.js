@@ -140,6 +140,7 @@ import {
 } from './aggregate-panel-logic.js';
 import {
   buildRailSections,
+  filterProvidersByQuery,
   groupProviders,
   isPinnedProvider,
   splitPinnedProviders,
@@ -11060,6 +11061,10 @@ export const __tokenLedgerPanelForTest = TokenLedgerPanel;
 
 export function JetHubPage({ rpcCall }) {
   const [selected, setSelected] = React.useState(PROVIDERS[0].id);
+  // 侧栏渠道搜索词（纯前端过滤，不落盘、不发 RPC）。
+  // ⚠️ 定义在 renderRail 之外：rail 源码断言把函数体截到第一个 `};`，
+  //    state 若塞进闭包会被截断、也会让闭包失去可预测的纯渲染结构。
+  const [providerQuery, setProviderQuery] = React.useState('');
   // 每次切换 provider 时递增版号，强制重新挂载 ProviderPanel 触发 loadAccounts
   const [version, setVersion] = React.useState(0);
   // 一键签到：busy 防重复点击，notice 显示上一次结果摘要。
@@ -12147,6 +12152,12 @@ export function JetHubPage({ rpcCall }) {
    * 随开关一起消失（弹窗里的行是 `<label>` + 单个 checkbox，另有一套约束）。
    */
   const renderProviderRow = (p) => {
+    // 侧栏渠道搜索框（纯前端过滤）：不匹配的渠道直接不渲染，返回 null 由 React 跳过。
+    // ⚠️ 过滤放在**行级**而不是改 renderRail 的 buildRailSections / sort / group
+    //    调用 —— 那几行的字面形态被 rail-pinned-aggregate.spec.ts 与
+    //    provider-toggle.spec.ts 的源码级守卫锁死，改动会让它们假红。行级过滤
+    //    判定抽成纯函数 filterProvidersByQuery，有行为级单测覆盖。
+    if (filterProvidersByQuery([p], providerQuery).length === 0) return null;
     const closed = providerStatuses?.[p.id]?.closed === true;
     const pinned = isPinnedProvider(p.id);
     // 已关闭的供应商整行置灰（2026-11-06 用户要求「已关闭的供应商置灰」）。
@@ -12441,7 +12452,14 @@ export function JetHubPage({ rpcCall }) {
                 onChange: (event) => void toggleNativeSearch(event.target.checked),
               }),
               React.createElement('span', { className: 'dim-jh-settingsToggleText' },
-                '为支持原生搜索的渠道（CodeBuddy / WorkBuddy）启用其自带搜索'))),
+                '为支持原生搜索的渠道（CodeBuddy / WorkBuddy）启用其自带搜索')),
+            // 与「思考强度」开关逐字同构：读不到宿主状态时不能只靠 hover title，
+            // 必须给一条可见提示 —— 否则用户点了没反应、又看不出原因（本仓红线
+            //「读不到状态必须说出来」）。原先这里只有 title，界面上零可见痕迹。
+            nativeSearchFailed
+              ? React.createElement('div', { className: 'dim-jh-settingsInlineFail', role: 'alert' },
+                  '⚠️ 读取不到开关状态（宿主可能仍在运行旧代码）。请完全退出并重新打开 DSH。')
+              : null),
           /**
            * ⑤ 思考强度（2026-11-11 用户要求「加一个开关，开了就是现在的效果，
            * 关了就是原来的默认效果」）。
@@ -12836,6 +12854,27 @@ export function JetHubPage({ rpcCall }) {
       //    自己滚、操作行永远贴在底部。
       React.createElement('nav', { className: 'dim-jh-rail', role: 'tablist', 'aria-label': 'Provider 导航' },
         React.createElement('div', { className: 'dim-jh-railScroll' },
+          // 侧栏渠道搜索框：放在可滚动列表顶部，不占底部操作行。
+          // 受控输入，值来自 providerQuery；清空按钮仅在有输入时出现。
+          React.createElement('div', { className: 'dim-jh-railSearch' },
+            React.createElement('span', { className: 'dim-jh-railSearchIcon', 'aria-hidden': 'true' }, '⌕'),
+            React.createElement('input', {
+              type: 'search',
+              className: 'dim-jh-railSearchInput',
+              value: providerQuery,
+              placeholder: '搜索渠道…',
+              'aria-label': '搜索渠道',
+              onChange: (e) => setProviderQuery(e.target.value),
+            }),
+            providerQuery !== ''
+              ? React.createElement('button', {
+                  type: 'button',
+                  className: 'dim-jh-railSearchClear',
+                  'aria-label': '清空搜索',
+                  title: '清空搜索',
+                  onClick: () => setProviderQuery(''),
+                }, '×')
+              : null),
           renderRail()),
         renderRailActions()),
       React.createElement('main', {

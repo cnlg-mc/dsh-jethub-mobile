@@ -48,6 +48,39 @@ export function splitPinnedProviders(providers) {
 }
 
 /**
+ * 按搜索词过滤左侧供应商导航（纯函数，供侧栏搜索框使用）。
+ *
+ * ## 为什么是纯函数
+ * 与 {@link splitPinnedProviders} 同因：本仓单测环境没有 react，把过滤判定抽成
+ * 纯函数才能用真实断言覆盖「匹配 id / 匹配展示名 / 大小写 / 空 query」这些边界，
+ * 而不是靠源码正则间接猜。
+ *
+ * ## 匹配口径
+ * - **大小写不敏感**（`MiniMax` / `minimax` / `MINIMAX` 都命中）；
+ * - 同时匹配 `id` 与 `label`（展示名），用户既可能输入 `zcode` 也可能输入「智谱」；
+ * - 首尾空白被裁掉：只输空格等价于空 query（返回全量），避免误筛成空列表；
+ * - 空 query / 非字符串 query 一律返回**原列表**（不拷贝，保持调用方的数组身份）。
+ *
+ * ⚠️ 只做「包含」匹配，不做分词/模糊 —— 30 家渠道名字都不长，子串足够，
+ * 且行为可预测（不会出现「输入 qoder 却匹配到别的」这种意外）。
+ *
+ * @param {readonly {id?: string, label?: string}[]} providers 全量供应商
+ * @param {string} query 搜索词（可含首尾空白）
+ * @returns {readonly {id?: string, label?: string}[]} 过滤后的供应商（保持传入顺序）
+ */
+export function filterProvidersByQuery(providers, query) {
+  const list = Array.isArray(providers) ? providers : [];
+  if (typeof query !== 'string') return list;
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return list;
+  return list.filter(provider => {
+    const id = typeof provider?.id === 'string' ? provider.id.toLowerCase() : '';
+    const label = typeof provider?.label === 'string' ? provider.label.toLowerCase() : '';
+    return id.includes(needle) || label.includes(needle);
+  });
+}
+
+/**
  * 左侧导航的「分区」：置顶块 + 已打开/已关闭两组。
  *
  * ⚠️ 为什么单独抽出来：`renderRail` 里剩下的只有 `React.createElement` 的拼装，

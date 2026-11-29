@@ -728,6 +728,27 @@ describe('定时签到面板：关闭即保存（接线层，行为级）', { ti
       expect(textsIn([hint!]).join('')).toContain('重新打开 DSH')
     })
 
+    it('★★ 「渠道原生搜索」读不到状态时也要给可见失败提示（与思考强度同口径）', async () => {
+      // 复刻：宿主还在跑旧代码，nativeSearch.getEnabled 落进 default 分支抛错。
+      // 原先这里只有 hover title、界面零可见痕迹 ⇒ 用户点了没反应还不知原因。
+      const rpcCall = async (method: string): Promise<unknown> => {
+        if (method.startsWith('nativeSearch.')) {
+          throw new Error('bad-request: unknown method: nativeSearch.getEnabled')
+        }
+        return {}
+      }
+      installDocument()
+      await render({ rpcCall })
+      ;(railAction('设置').props.onClick as () => void)()
+      await flush(3)
+      await render({ rpcCall })
+
+      // 失败提示必须可见（不是只挂在 title 上）：设置弹窗里至少有一条 InlineFail。
+      const hint = findAll((node) => node.props?.className === 'dim-jh-settingsInlineFail')[0]
+      expect(hint, '原生搜索读不到状态时必须有可见提示，不能只靠 hover title').toBeTruthy()
+      expect(textsIn([hint!]).join(''), '提示必须给出自救路径（重新打开 DSH）').toContain('重新打开 DSH')
+    })
+
     /**
      * ⚠️ 2026-11-13 对抗审计 P2-②：上面两条只断言「点了会发 RPC」，**从不读
      * `checked` / `disabled`** ⇒ 三处 state 语义（默认开 / 缺字段也算开 /

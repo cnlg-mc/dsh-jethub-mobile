@@ -1694,6 +1694,10 @@ const REF_PREFIX_TO_PROVIDER: ReadonlyArray<readonly [string, string]> = [
   //    **静默消失**（凭据还在 `.credentials.yaml` 里，只是索引建不出来）。
   //    这正是那张表存在的理由，也是「守卫比人眼可靠」的又一例。
   ['DOUBAO', 'doubao'],
+  // ⚠️ EAC（协付渠道）：骨架已登记 registry，恢复表按**全量 registry** 派生，
+  //    漏加会让 `jet-hub-store.spec.ts` 的恢复表守卫变红，且未来落地的
+  //    `EAC_ACCOUNT_*` 账号在 `state.json` 缺失时静默消失。运行时未验证。
+  ['EAC', 'eac'],
 ]
 
 /**

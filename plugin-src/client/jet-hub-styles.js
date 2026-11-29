@@ -62,6 +62,17 @@ const STYLES = `
    会跟着列表一起滚走，用户必须滚到底才能看到「设置」。 */
 .dim-jh-rail { width: 228px; border-right: 1px solid var(--dsw-alias-border-default, #e5e5e5); display: flex; flex-direction: column; min-height: 0; }
 .dim-jh-railScroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 6px; display: grid; align-content: start; gap: 8px; }
+/* 侧栏渠道搜索框（纯前端过滤）。宽屏下 railScroll 是 grid，本行占满一列；
+   窄屏下 railScroll 变横向 flex，flex: 1 0 100% 让它独占一整行、不跟着渠道条横滑。
+   ⚠️ 所有颜色只用已在 theme-tokens 白名单登记的 token+回退组合，不引入新组合。 */
+.dim-jh-railSearch { display: flex; flex: 1 0 100%; align-items: center; gap: 4px; min-width: 0; padding: 2px 6px; border: 1px solid var(--dsw-alias-border-l2, #eef0f3); border-radius: 8px; background: var(--dsw-alias-bg-layer-2, #f7f8fa); }
+.dim-jh-railSearch:focus-within { border-color: var(--dsw-alias-brand-primary, #1677ff); }
+.dim-jh-railSearchIcon { flex: none; font-size: 14px; line-height: 16px; color: var(--dsw-alias-label-tertiary, #8f959e); }
+.dim-jh-railSearchInput { flex: 1 1 auto; min-width: 0; padding: 3px 0; border: 0; background: transparent; color: var(--dsw-alias-label-primary, #1f2329); font: inherit; font-size: 12px; line-height: 16px; outline: none; }
+.dim-jh-railSearchInput::placeholder { color: var(--dsw-alias-label-tertiary, #8f959e); }
+.dim-jh-railSearchInput::-webkit-search-cancel-button { display: none; }
+.dim-jh-railSearchClear { flex: none; padding: 0 2px; border: 0; background: transparent; color: var(--dsw-alias-label-tertiary, #8f959e); font-size: 15px; line-height: 16px; cursor: pointer; }
+.dim-jh-railSearchClear:hover { color: var(--dsw-alias-label-primary, #1f2329); }
 /* 底部操作行：四个按钮**等分**一行（228px 窄栏里必须 nowrap）。
    算账：3 个汉字 × 11px + 左右各 4px padding = 41px，四个 = 164px，
    加 3 个 4px 间距 = 176px，加左右各 6px padding = 188px < 228px。 */
@@ -147,6 +158,10 @@ const STYLES = `
 /* ── 供应商级一键开关（左侧 rail 的分组 + 行尾开关）── */
 /* 分组：与 rail 同为 grid，组之间留出间隔。分组只是展示分组，不改变声明顺序。 */
 .dim-jh-railGroup { display: grid; gap: 8px; }
+/* 美化（纯增量）：渠道搜索筛空某组时，整组连标题一起隐藏，不留「已打开 (0)」空壳。
+   ⚠️ 过滤在 renderProviderRow 层返回 null，空组里只剩标题 div，故用 :has 判有无行。
+   窄屏下 railGroup 被改成 display: contents，这里用 display: none 覆盖（后写更specific）。 */
+.dim-jh-railGroup:not(:has(.dim-jh-providerRow)) { display: none; }
 .dim-jh-railGroup + .dim-jh-railGroup { margin-top: 10px; }
 .dim-jh-railGroupTitle { padding: 2px 4px 0; font-size: 12px; line-height: 16px; font-weight: 600; color: var(--dsw-alias-label-tertiary, #8f959e); }
 /* 每行：只有一个选择按钮（开关已搬到页头的「供应商开关」弹窗）。
@@ -157,7 +172,20 @@ const STYLES = `
    留下一条看着像「rail 没铺满」的空白。用户报障原话：
    「去掉开关后右边有片空白，要省略让右边的账号池区域显示更宽」。 */
 .dim-jh-providerRow { display: grid; grid-template-columns: minmax(0, 1fr); }
+/* 美化（纯增量）：当前选中渠道在行首加一条品牌色强调条，扫视时一眼定位「我在看谁」。
+   ⚠️ 用 ::before 伪元素 + 绝对定位，不改 .dim-jh-provider 自身的任何几何
+   （那几行 border/shadow 被 provider-toggle.spec.ts 锁死）。行本身要 relative
+   才能锚定伪元素；这只加定位上下文，不改变 grid 单列布局。 */
+.dim-jh-providerRow:has(> .dim-jh-provider[aria-selected="true"]) { position: relative; }
+.dim-jh-providerRow:has(> .dim-jh-provider[aria-selected="true"])::before {
+  content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px;
+  border-radius: 0 3px 3px 0; background: var(--dsw-alias-brand-primary, #1677ff);
+  pointer-events: none;
+}
 .dim-jh-railPinned { display: grid; gap: 8px; padding-bottom: 10px; margin-bottom: 2px; border-bottom: 1px dashed var(--dsw-alias-border-l2, #e5e6eb); }
+/* 美化（纯增量）：搜索不匹配聚合时，置顶块里唯一的 aggregate 行返回 null ⇒
+   只剩「跨渠道」标题 + 一条 dashed 分隔线的空壳。与上面 railGroup 同法隐藏。 */
+.dim-jh-railPinned:not(:has(.dim-jh-providerRow)) { display: none; }
 .dim-jh-provider--pinned { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #1677ff) 40%, var(--dsw-alias-border-l2, #eef0f3)); background: linear-gradient(135deg, color-mix(in srgb, var(--dsw-alias-brand-primary, #1677ff) 16%, var(--dsw-alias-bg-layer-3, #fff)), var(--dsw-alias-bg-layer-3, #fff) 75%); }
 .dim-jh-providerSub { overflow: hidden; font-size: 11px; line-height: 15px; font-weight: 400; color: var(--dsw-alias-label-tertiary, #8f959e); text-overflow: ellipsis; white-space: nowrap; }
 .dim-jh-providerRow .dim-jh-provider { min-width: 0; }
@@ -2873,12 +2901,23 @@ col.dim-jh-ledgerColAccount { width: 12.68%; }
     padding: 0; overflow-x: auto; overflow-y: hidden;
   }
   .dim-jh-railActions { padding: 0; border-top: 0; }
+  /* 搜索框在横滑条里粘在左侧：渠道再多、滑到任何位置都能直接改搜索词。
+     ⚠️ 必须给不透明底色遮住从它下方滑过的渠道按钮。 */
+  .dim-jh-railSearch {
+    position: sticky; left: 0; z-index: 1; flex: none; width: 150px;
+    background: var(--dsw-alias-bg-layer-2, #f7f8fa);
+  }
   /* 分组外壳在横向条里不再需要：display: contents 让 provider 按钮
      直接参与父级 flex，避免每个分组各占一整行。 */
   .dim-jh-railGroup { display: contents; }
+  /* 空组在窄屏下也要隐藏：必须排在 display: contents 之后，同特异性后写者胜，
+     否则空组会以 contents 形态残留一个孤零零的标题（标题本身又被隐藏，成空壳）。 */
+  .dim-jh-railGroup:not(:has(.dim-jh-providerRow)) { display: none; }
   .dim-jh-railGroupTitle { display: none; }
   .dim-jh-providerRow { flex: none; }
   .dim-jh-railPinned { display: contents; }
+  /* 窄屏下搜索筛空置顶块时也整块隐藏（排在 display:contents 之后，后写者胜）。 */
+  .dim-jh-railPinned:not(:has(.dim-jh-providerRow)) { display: none; }
   .dim-jh-providerRow[data-pinned="true"] { padding-right: 8px; border-right: 1px solid var(--dsw-alias-border-default, #e5e5e5); }
   .dim-jh-providerSub { display: none; }
   .dim-jh-provider { width: auto; min-height: 40px; padding: 6px 10px; }

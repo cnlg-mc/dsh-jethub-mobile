@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import {
   PINNED_PROVIDER_IDS,
   buildRailSections,
+  filterProvidersByQuery,
   groupProviders,
   isPinnedProvider,
   splitPinnedProviders,
@@ -68,6 +69,52 @@ describe('splitPinnedProviders（纯逻辑）', () => {
     }
     expect(isPinnedProvider('aggregate')).toBe(true)
     expect(isPinnedProvider('codearts')).toBe(false)
+  })
+})
+
+describe('filterProvidersByQuery（侧栏渠道搜索，行为级）', () => {
+  const list = [
+    { id: 'minimax', label: 'MiniMax Code (中国版)' },
+    { id: 'minimaxintl', label: 'MiniMax Code (国际版)' },
+    { id: 'zcode', label: 'ZCode (智谱)' },
+    { id: 'qoder', label: 'Qoder' },
+  ]
+
+  it('空 query / 非字符串 query 返回原列表（数组身份不变）', () => {
+    expect(filterProvidersByQuery(list, '')).toBe(list)
+    expect(filterProvidersByQuery(list, '   ')).toBe(list)
+    expect(filterProvidersByQuery(list, null as never)).toBe(list)
+  })
+
+  it('按 id 子串匹配，大小写不敏感', () => {
+    expect(filterProvidersByQuery(list, 'minimax').map((p) => p.id)).toEqual(['minimax', 'minimaxintl'])
+    expect(filterProvidersByQuery(list, 'MINIMAX').map((p) => p.id)).toEqual(['minimax', 'minimaxintl'])
+  })
+
+  it('按展示名匹配（含中文），且首尾空白被裁掉', () => {
+    expect(filterProvidersByQuery(list, '智谱').map((p) => p.id)).toEqual(['zcode'])
+    expect(filterProvidersByQuery(list, '  国际版  ').map((p) => p.id)).toEqual(['minimaxintl'])
+  })
+
+  it('无命中返回空数组，不抛异常', () => {
+    expect(filterProvidersByQuery(list, '不存在')).toEqual([])
+    expect(filterProvidersByQuery(null as never, 'x')).toEqual([])
+  })
+
+  it('渲染接线：过滤在行级（renderProviderRow），搜索框受控于 providerQuery', () => {
+    const row = hub
+      .slice(hub.indexOf('const renderProviderRow = (p) =>'))
+    // ⚠️ 过滤必须在 renderProviderRow 里（不是 renderRail）：后者那几行的字面形态
+    //    被本文件与 provider-toggle.spec.ts 的源码级守卫锁死。
+    expect(row).toContain('filterProvidersByQuery(')
+    // 源码级辅助断言：state 存在、搜索框 input onChange 写回它
+    expect(hub).toContain('setProviderQuery(e.target.value)')
+    expect(hub).toContain('dim-jh-railSearchInput')
+  })
+
+  it('接线守卫未被破坏：buildRailSections / sortOpen 仍用字面形态', () => {
+    expect(hub).toContain('buildRailSections(PROVIDERS, providerStatuses)')
+    expect(hub).toMatch(/sortOpenProvidersByOrder\(\s*sections\.open,\s*providerOrder/)
   })
 })
 
