@@ -12889,7 +12889,9 @@ export function JetHubPage({ rpcCall }) {
           'aria-label': railExpanded ? '收起渠道列表' : '展开渠道列表',
           title: railExpanded ? '收起渠道列表' : '展开渠道列表',
           onClick: () => setRailExpanded(v => !v),
-        }, railExpanded ? '收起' : '展开'),
+        },
+        React.createElement('span', { 'aria-hidden': 'true' }, railExpanded ? '◀ ' : '▶ '),
+        railExpanded ? '收起' : '展开'),
         React.createElement('div', { className: 'dim-jh-railScroll' },
           // 侧栏渠道搜索框：放在可滚动列表顶部，不占底部操作行。
           // 受控输入，值来自 providerQuery；清空按钮仅在有输入时出现。

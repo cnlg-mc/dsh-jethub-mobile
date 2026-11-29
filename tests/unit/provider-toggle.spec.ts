@@ -816,9 +816,12 @@ describe('供应商开关的样式约束（源码级回归）', () => {
     expect(scroll, '窄屏块里必须有 .dim-jh-railScroll 规则').not.toBeNull()
     expect(scroll, '渠道列表必须纵向滚动').toMatch(/overflow-y: auto/)
     // ④ 分组纵向平铺、标题保留。
-    const group = cssRuleBody(block, '.dim-jh-railGroup')
-    expect(group, '窄屏块里必须有 .dim-jh-railGroup 规则').not.toBeNull()
-    expect(group, 'railGroup 纵向平铺').toMatch(/display: grid/)
+    // ⚠️ 不能用 cssRuleBody(block, '.dim-jh-railGroup')：收起态那条
+    //    `.dim-jh-rail[data-expanded="false"] .dim-jh-railGroup { display:none }`
+    //    也含该子串、且排在前面 ⇒ 会取到它（假红）。用整行锚定取展开态基础规则。
+    const groupMatch = /(?:^|\n)\s*\.dim-jh-railGroup \{([^}]*)\}/.exec(block)
+    expect(groupMatch, '窄屏块里必须有 .dim-jh-railGroup 基础规则').not.toBeNull()
+    expect(groupMatch![1], 'railGroup 纵向平铺').toMatch(/display: grid/)
     const title = cssRuleBody(block, '.dim-jh-railGroupTitle')
     expect(title, '窄屏块里必须有 .dim-jh-railGroupTitle 规则').not.toBeNull()
     expect(title, '分组标题在纵向列表里保留').toMatch(/display: block/)

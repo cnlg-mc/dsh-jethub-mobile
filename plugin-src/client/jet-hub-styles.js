@@ -2918,13 +2918,27 @@ col.dim-jh-ledgerColAccount { width: 12.68%; }
   }
   .dim-jh-rail[data-expanded="false"] .dim-jh-railActions { display: none; }
   .dim-jh-railActions > .dim-jh-btn { flex: 1 1 0; min-width: 0; }
-  /* 渠道列表恢复纵向滚动；收起态整段隐藏（只留展开把手 + 底部图标）。 */
+  /* 渠道列表恢复纵向滚动。收起态**不隐藏**这一列 —— 而是把每个渠道按钮压成
+     只有图标的小方块（用户要的「渠道小图标」），点图标直接切到该渠道。 */
   .dim-jh-railScroll {
     display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;
     gap: 6px; flex: 1 1 auto; min-height: 0; min-width: 0;
     padding: 0; overflow-y: auto; overflow-x: hidden;
   }
-  .dim-jh-rail[data-expanded="false"] .dim-jh-railScroll { display: none; }
+  /* 收起态：搜索框、分组标题、名字、括号、账号/积分统计、副标题全部隐藏，
+     只留渠道图标（provider 按钮改成单列、图标居中、正方形小按钮）。 */
+  .dim-jh-rail[data-expanded="false"] .dim-jh-railSearch,
+  .dim-jh-rail[data-expanded="false"] .dim-jh-railGroup { display: none; }
+  /* 收起态置顶块也展平，让 aggregate 图标和普通渠道图标排在同一列。 */
+  .dim-jh-rail[data-expanded="false"] .dim-jh-railPinned { display: contents; }
+  .dim-jh-rail[data-expanded="false"] .dim-jh-provider {
+    display: flex; align-items: center; justify-content: center;
+    width: 100%; min-height: 32px; padding: 3px;
+    grid-template-columns: none;
+  }
+  .dim-jh-rail[data-expanded="false"] .dim-jh-provider > .dim-jh-providerLabel,
+  .dim-jh-rail[data-expanded="false"] .dim-jh-provider > .dim-jh-providerStats { display: none; }
+  .dim-jh-rail[data-expanded="false"] .dim-jh-providerIcon { width: 22px; height: 22px; flex: none; }
   /* 搜索框：展开态占满一列。 */
   .dim-jh-railSearch {
     position: static; flex: 1 1 auto; width: auto; min-width: 0;
