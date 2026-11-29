@@ -785,46 +785,43 @@ describe('供应商开关的样式约束（源码级回归）', () => {
    * ⚠️ 断言必须锚在**窄屏块内部**，不能对全文匹配：`flex-direction: column`
    * 在文件里另有 17 处（各面板/弹窗自身），对全文断言会**恒真**（假绿）。
    */
-  it('⚠️ 窄屏主布局：rail 降级为顶部横滑标签条 + 分组展平（用户报障 2026-10-17）', () => {
+  it('⚠️ 竖屏主布局：左右分栏 + 可折叠渠道列表（用户定稿 2026-11-29）', () => {
     const block = narrowScreenBlock(styles)
 
-    // ⓪ 媒体条件必须真的生效 —— 审计实测的假绿之一：把条件改成
-    //    `max-width: 1px`（永不命中）或 `min-width: 720px`（笔误）时原用例全绿。
+    // ⓪ 媒体条件必须真的生效（max-width 断点，不得写成 min-width）。
     expect(block, '窄屏主布局块必须用 max-width 断点').toMatch(/@media \(max-width: 720px\)/)
-    // ⚠️ 只拒绝「带 px 的 min-width」：那才是把断点写反（min-width: 720px
-    //    意思是「宽于 720 才生效」，窄屏反而永远不命中）。而
-    //    `min-width: 0` 是合法的 flex 收缩写法（.dim-jh-railScroll 用它
-    //    防止横向条被内容撑开），2026-11-05 侧边栏重构后新增。
-    expect(block, '断点不得被写成 min-width（那会让「窄屏」变成「宽屏」）')
-      .not.toMatch(/min-width:\s*\d+px/)
+    expect(block, '断点不得被写成 min-width').not.toMatch(/min-width:\s*\d+px/)
 
-    // ① 两栏改两段。
+    // ① 竖屏不再上下两段，而是左右分栏：layout 保持 row。
     const layout = cssRuleBody(block, '.dim-jh-layout')
     expect(layout, '窄屏块里必须有 .dim-jh-layout 规则').not.toBeNull()
-    expect(layout, '.dim-jh-layout 必须切到列方向（两栏改两段）').toMatch(/flex-direction: column/)
+    expect(layout, '竖屏左右分栏：layout 必须是 row 方向').toMatch(/flex-direction: row/)
 
-    // ② rail 降级为横向标签条 —— 每条腿都用**块内匹配**（[^}]*），
-    //    不能用 [\s\S]*?（那会跨到后面的 .dim-jh-provider 去，见 helper 注释）。
+    // ② rail 是可折叠的纵向列表：纵向 flex + overflow hidden + 固定窄宽。
     const rail = cssRuleBody(block, '.dim-jh-rail')
     expect(rail, '窄屏块里必须有 .dim-jh-rail 规则').not.toBeNull()
-    expect(rail, '标签条必须是横向 flex（否则退回基础规则的 grid 竖排）').toMatch(/display: flex/)
-    expect(rail, '标签条必须显式 flex-direction: row').toMatch(/flex-direction: row/)
-    // ⚠️ 2026-11-05 侧边栏重构：滚动**从外层挪到了内层**。
-    //    外层（.dim-jh-rail）必须 overflow: hidden —— 它同时装着底部操作行，
-    //    给它加 overflow-x: auto 会让操作行跟着开关列表一起滚走，用户必须
-    //    滚到最右才看得到「设置」。
-    expect(rail, '外层不得滚动（否则底部操作行跟着滚走）').toMatch(/overflow: hidden/)
+    expect(rail, '渠道列表必须纵向 flex').toMatch(/flex-direction: column/)
+    expect(rail, '外层不得滚动').toMatch(/overflow: hidden/)
+    // 收起态窄竖条宽度（44px），展开态由 data-expanded 规则放大到 200px。
+    expect(rail, '收起态必须是固定窄宽').toMatch(/width:\s*44px/)
+    const expanded = cssRuleBody(block, '.dim-jh-rail[data-expanded="true"]')
+    expect(expanded, '必须有展开态规则').not.toBeNull()
+    expect(expanded, '展开态必须把列表推宽到 200px').toMatch(/width:\s*200px/)
+    // 展开把手存在。
+    const expandBtn = cssRuleBody(block, '.dim-jh-railExpand')
+    expect(expandBtn, '必须有展开把手按钮样式').not.toBeNull()
+
+    // ③ 渠道列表纵向滚动（不再横滑）。
     const scroll = cssRuleBody(block, '.dim-jh-railScroll')
     expect(scroll, '窄屏块里必须有 .dim-jh-railScroll 规则').not.toBeNull()
-    expect(scroll, '标签条必须可横向滑动，否则供应商一多就撑破屏幕').toMatch(/overflow-x: auto/)
-    // ③ 分组外壳展平。
+    expect(scroll, '渠道列表必须纵向滚动').toMatch(/overflow-y: auto/)
+    // ④ 分组纵向平铺、标题保留。
     const group = cssRuleBody(block, '.dim-jh-railGroup')
     expect(group, '窄屏块里必须有 .dim-jh-railGroup 规则').not.toBeNull()
-    expect(group, 'railGroup 必须 display: contents，否则分组各占一整行').toMatch(/display: contents/)
-    // 竖排退回的反向断言：分组标题在横排标签条里必须隐藏。
+    expect(group, 'railGroup 纵向平铺').toMatch(/display: grid/)
     const title = cssRuleBody(block, '.dim-jh-railGroupTitle')
     expect(title, '窄屏块里必须有 .dim-jh-railGroupTitle 规则').not.toBeNull()
-    expect(title).toMatch(/display: none/)
+    expect(title, '分组标题在纵向列表里保留').toMatch(/display: block/)
   })
 
   /**
@@ -848,18 +845,18 @@ describe('供应商开关的样式约束（源码级回归）', () => {
    * ⇒ 修法：正向用 {@link cssRuleBody} 做块内取值；反向**同时**排掉
    *   固定宽度的三种常见写法。
    */
-  it('⚠️ 窄屏块内不得把 rail 写回固定宽度（228px 只属于宽屏）', () => {
+  it('⚠️ 竖屏 rail 收起态必须窄宽 44px，且不得复活宽屏的 228px', () => {
     const block = narrowScreenBlock(styles)
     const rail = cssRuleBody(block, '.dim-jh-rail')
     expect(rail, '窄屏块里必须有 .dim-jh-rail 规则').not.toBeNull()
 
-    // 正向：必须显式 width: auto（才能盖掉基础规则的 228px）。
-    expect(rail, '窄屏 rail 必须 width: auto 覆盖基础规则的 228px').toMatch(/width:\s*auto/)
+    // 正向：收起态必须显式窄宽 44px（盖掉宽屏基础的 228px）。
+    expect(rail, '竖屏收起态必须窄宽 44px').toMatch(/width:\s*44px/)
+    expect(rail, '必须用 flex 简写固定收起宽度').toMatch(/flex:\s*0\s+0\s+44px/)
 
-    // 反向：三种把宽度写死的形态都要排掉（空格、无空格、flex 简写）。
+    // 反向：不得复活宽屏的 228px（三种写法都排掉）。
     expect(rail, '不得写 width: 228px（含无空格写法）').not.toMatch(/width:\s*228px/)
-    expect(rail, '不得用 flex 简写写死宽度（flex: 0 0 228px）').not.toMatch(/flex:\s*0\s+0\s+\d+px/)
-    expect(rail, '不得用 flex-basis 写死宽度').not.toMatch(/flex-basis:\s*\d+px/)
+    expect(rail, '不得用 flex 简写写回 228px').not.toMatch(/flex:\s*0\s+0\s+228px/)
   })
 
   /**

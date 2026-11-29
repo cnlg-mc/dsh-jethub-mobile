@@ -189,6 +189,9 @@ const STYLES = `
 .dim-jh-provider--pinned { border-color: color-mix(in srgb, var(--dsw-alias-brand-primary, #1677ff) 40%, var(--dsw-alias-border-l2, #eef0f3)); background: linear-gradient(135deg, color-mix(in srgb, var(--dsw-alias-brand-primary, #1677ff) 16%, var(--dsw-alias-bg-layer-3, #fff)), var(--dsw-alias-bg-layer-3, #fff) 75%); }
 .dim-jh-providerSub { overflow: hidden; font-size: 11px; line-height: 15px; font-weight: 400; color: var(--dsw-alias-label-tertiary, #8f959e); text-overflow: ellipsis; white-space: nowrap; }
 .dim-jh-providerRow .dim-jh-provider { min-width: 0; }
+/* 竖屏渠道行的括号标记与账号/积分统计：宽屏一律隐藏（竖屏 @media 内再打开）。 */
+.dim-jh-providerMark { display: none; }
+.dim-jh-providerStats { display: none; }
 /* 已关闭的供应商整行置灰（2026-11-06 用户要求「已关闭的供应商置灰」）。
    ⚠️ 只降不透明度、**不改布局** —— 行高/宽度必须与打开态逐像素一致，否则
    「已打开」组与「已关闭」组的分界会随状态变化而跳动。
@@ -2882,46 +2885,69 @@ col.dim-jh-ledgerColAccount { width: 12.68%; }
    故原描述里「解决手机端界面割裂」这个全局宣称已收窄。
    ⚠️ 本文件是模板字符串，本注释内不得出现反引号。 */
 @media (max-width: 720px) {
-  .dim-jh-layout { flex-direction: column; }
+  /* ── 竖屏全新布局（2026-11-29 用户定稿）──
+     从上到下：积分栏（globalStats，页面级）→ 签到设置行 → 左渠道列表 + 右账号列表。
+     渠道列表**不再横滑**：改成左侧纵向列表，可折叠 —— 收起时只留一条窄竖条
+     （展开按钮 + 渠道图标），点「展开」把列表推出、右侧账号区自然右移让位。
+     .dim-jh-layout 保持 row（左右分栏），不再 column。 */
+  .dim-jh-layout { flex-direction: row; align-items: stretch; }
   .dim-jh-rail {
-    width: auto; flex: none;
-    display: flex; flex-direction: row; align-items: stretch;
-    gap: 8px; padding: 8px 10px;
-    /* ⚠️ 滚动**只能**在 .dim-jh-railScroll 上：给这里加 overflow-x: auto
-       会让底部操作行（签到/网关/用量/设置）跟着列表一起滚走，用户必须
-       滚到最右才看得到「设置」。 */
+    /* 收起态窄竖条 44px，展开态 200px，用 width 过渡做「右移」观感。 */
+    width: 44px; flex: 0 0 44px;
+    display: flex; flex-direction: column; align-items: stretch;
+    gap: 6px; padding: 8px 6px;
     overflow: hidden;
-    border-right: 0;
-    border-bottom: 1px solid var(--dsw-alias-border-default, #e5e5e5);
+    border-right: 1px solid var(--dsw-alias-border-default, #e5e5e5);
+    border-bottom: 0;
+    transition: width .18s ease, flex-basis .18s ease;
   }
-  /* 窄屏下纵向变横向：这一层从「grid 列」变成「横向可滚动条」。 */
+  .dim-jh-rail[data-expanded="true"] { width: 200px; flex-basis: 200px; }
+  /* 展开把手：收起时就是一个「展开」小按钮，始终可见并可点。 */
+  .dim-jh-railExpand {
+    flex: none; display: block; width: 100%; min-height: 34px;
+    padding: 5px 4px; border: 1px solid var(--dsw-alias-border-l2, #eef0f3);
+    border-radius: 8px; background: var(--dsw-alias-bg-layer-2, #f7f8fa);
+    color: var(--dsw-alias-brand-primary, #1677ff);
+    font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  /* 签到设置行：竖屏下排到渠道列表**顶部**（整条横排，4 按钮等分），
+     收起态因为 rail 只有 44px 宽而自动隐藏。 */
+  .dim-jh-railActions {
+    order: -1; flex-wrap: nowrap; gap: 3px; padding: 0;
+    border-top: 0; border-bottom: 1px solid var(--dsw-alias-border-default, #e5e5e5);
+  }
+  .dim-jh-rail[data-expanded="false"] .dim-jh-railActions { display: none; }
+  .dim-jh-railActions > .dim-jh-btn { flex: 1 1 0; min-width: 0; }
+  /* 渠道列表恢复纵向滚动；收起态整段隐藏（只留展开把手 + 底部图标）。 */
   .dim-jh-railScroll {
-    display: flex; flex-direction: row; align-items: stretch;
-    gap: 8px; flex: 1 1 auto; min-width: 0;
-    padding: 0; overflow-x: auto; overflow-y: hidden;
+    display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;
+    gap: 6px; flex: 1 1 auto; min-height: 0; min-width: 0;
+    padding: 0; overflow-y: auto; overflow-x: hidden;
   }
-  .dim-jh-railActions { padding: 0; border-top: 0; }
-  /* 搜索框在横滑条里粘在左侧：渠道再多、滑到任何位置都能直接改搜索词。
-     ⚠️ 必须给不透明底色遮住从它下方滑过的渠道按钮。 */
+  .dim-jh-rail[data-expanded="false"] .dim-jh-railScroll { display: none; }
+  /* 搜索框：展开态占满一列。 */
   .dim-jh-railSearch {
-    position: sticky; left: 0; z-index: 1; flex: none; width: 150px;
-    background: var(--dsw-alias-bg-layer-2, #f7f8fa);
+    position: static; flex: 1 1 auto; width: auto; min-width: 0;
   }
-  /* 分组外壳在横向条里不再需要：display: contents 让 provider 按钮
-     直接参与父级 flex，避免每个分组各占一整行。 */
-  .dim-jh-railGroup { display: contents; }
-  /* 空组在窄屏下也要隐藏：必须排在 display: contents 之后，同特异性后写者胜，
-     否则空组会以 contents 形态残留一个孤零零的标题（标题本身又被隐藏，成空壳）。 */
+  /* 分组：展开态纵向平铺（group 作为 grid 项各占一块），标题保留可辨识。 */
+  .dim-jh-railGroup { display: grid; gap: 6px; }
   .dim-jh-railGroup:not(:has(.dim-jh-providerRow)) { display: none; }
-  .dim-jh-railGroupTitle { display: none; }
-  .dim-jh-providerRow { flex: none; }
-  .dim-jh-railPinned { display: contents; }
-  /* 窄屏下搜索筛空置顶块时也整块隐藏（排在 display:contents 之后，后写者胜）。 */
+  .dim-jh-railGroupTitle { display: block; }
+  .dim-jh-railPinned { display: grid; gap: 6px; }
   .dim-jh-railPinned:not(:has(.dim-jh-providerRow)) { display: none; }
-  .dim-jh-providerRow[data-pinned="true"] { padding-right: 8px; border-right: 1px solid var(--dsw-alias-border-default, #e5e5e5); }
+  .dim-jh-providerRow[data-pinned="true"] { padding-right: 0; border-right: 0; }
   .dim-jh-providerSub { display: none; }
-  .dim-jh-provider { width: auto; min-height: 40px; padding: 6px 10px; }
-  .dim-jh-panel { padding: 14px 12px; }
+  /* 渠道行：展开态每家一行，显示「(名字) 账号N个 积分M」紧凑两行。 */
+  .dim-jh-provider { width: 100%; min-height: 40px; padding: 6px 8px; }
+  .dim-jh-providerLabel { grid-template-columns: minmax(0, 1fr); }
+  /* 括号标记（选中项）与账号/积分统计：宽屏隐藏，仅竖屏展开态显示。 */
+  .dim-jh-providerMark { display: inline; color: var(--dsw-alias-brand-primary, #1677ff); font-weight: 700; }
+  .dim-jh-providerStats {
+    grid-column: 1 / -1; display: flex; gap: 8px; flex-wrap: wrap;
+    font-size: 10px; line-height: 14px; color: var(--dsw-alias-label-tertiary, #8f959e);
+  }
+  .dim-jh-providerStatCredit { color: var(--dsw-alias-label-secondary, #5f6672); font-weight: 600; }
+  .dim-jh-panel { flex: 1 1 auto; min-width: 0; padding: 14px 12px; }
   /* 手机竖屏：账号卡片整体靠左，不再拉伸铺满整行。
      基础规则是 width:100% 铺满；这里改自适应宽度 + margin-right:auto 贴左，
      max-width:100% 保证长内容（凭据 / 有效期）仍不溢出容器。 */

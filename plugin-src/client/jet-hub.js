@@ -151,6 +151,7 @@ import {
   sortOpenProvidersByOrder,
   summarizeProviderToggle,
 } from './provider-toggle.js';
+import { buildPerProviderStats, formatRailStat } from './rail-stats.js';
 import {
   groupBulkStateFor,
   groupExpanded,
@@ -11313,6 +11314,10 @@ export function JetHubPage({ rpcCall }) {
    *    `Cannot access 'providerStatuses' before initialization`，整个 Jet Hub 白屏。
    */
   const [globalStats, setGlobalStats] = React.useState(null);
+  // 竖屏渠道行的每渠道明细（账号数 / 积分）——与 globalStats 同一次加载算出。
+  const [perProviderStats, setPerProviderStats] = React.useState({});
+  // 竖屏渠道列表是否展开：收起时只占一条窄竖条，点「展开」把列表推出来、账号区右移。
+  const [railExpanded, setRailExpanded] = React.useState(false);
 
   const loadGlobalStats = React.useCallback(async () => {
     // 聚合是组合视图，没有自己的账号与积分，不计入统计。
@@ -11396,6 +11401,9 @@ export function JetHubPage({ rpcCall }) {
       creditsPartial: partial,
       totalUnknown,
     });
+    // 竖屏渠道行明细：与上面同一批读数，复用纯函数算出每渠道账号数 + 积分。
+    // ⚠️ 账号数用第一段 lists、积分用第二段 balances，一一对应即可，不重复发请求。
+    setPerProviderStats(buildPerProviderStats(targets, lists, creditTargets, balances));
   }, [rpcCall]);
 
   React.useEffect(() => { void loadGlobalStats(); }, [loadGlobalStats]);
@@ -12191,10 +12199,24 @@ export function JetHubPage({ rpcCall }) {
       // 只有 WorkBuddy 一行超宽 21px），且列表总高不变（384px）；若不加，行高会
       // 从 48px 被顶到 58px、总高 424px。这是一处左侧的可见变化，已在交付说明中注明。
       React.createElement('span', { className: 'dim-jh-providerLabel' },
+        // 竖屏渠道行：选中项用括号包住名字（用户明确的「(a) 为选中的」形态），
+        // 括号只在竖屏显示由 CSS 控制（.dim-jh-providerMark 宽屏隐藏）。
+        React.createElement('span', { className: 'dim-jh-providerMark' }, p.id === selected ? '(' : ''),
         React.createElement('strong', null, p.label),
+        React.createElement('span', { className: 'dim-jh-providerMark' }, p.id === selected ? ')' : ''),
         pinned
           ? React.createElement('small', { className: 'dim-jh-providerSub' }, '按额度跨渠道选号')
-          : null)));
+          : null),
+      // 竖屏渠道行统计：账号数 + 积分（宽屏隐藏，由 CSS 控制）。
+      // 数据与全局统计带同一批读数（perProviderStats），不额外发请求。
+      (() => {
+        const st = perProviderStats[p.id];
+        return React.createElement('span', { className: 'dim-jh-providerStats' },
+          React.createElement('span', { className: 'dim-jh-providerStatAccount' },
+            '账号', st ? String(st.accounts) : '—', '个'),
+          React.createElement('span', { className: 'dim-jh-providerStatCredit' },
+            '积分', st ? formatRailStat(st.credits) : '—'));
+      })()));
   };
 
   /**
@@ -12852,7 +12874,22 @@ export function JetHubPage({ rpcCall }) {
       //    `.dim-jh-rail` 本身是 `display: grid`（每个 tab 一个格子、gap 8px），
       //    直接塞操作行会让它变成「又一个 tab」。包一层 flex 列之后，列表
       //    自己滚、操作行永远贴在底部。
-      React.createElement('nav', { className: 'dim-jh-rail', role: 'tablist', 'aria-label': 'Provider 导航' },
+      React.createElement('nav', {
+        className: 'dim-jh-rail',
+        role: 'tablist',
+        'aria-label': 'Provider 导航',
+        'data-expanded': railExpanded ? 'true' : 'false',
+      },
+        // 竖屏展开把手：收起时是一条窄竖条，点一下把渠道列表推出、账号区右移。
+        // 宽屏隐藏（CSS 控制），不影响桌面布局。
+        React.createElement('button', {
+          type: 'button',
+          className: 'dim-jh-railExpand',
+          'aria-expanded': railExpanded ? 'true' : 'false',
+          'aria-label': railExpanded ? '收起渠道列表' : '展开渠道列表',
+          title: railExpanded ? '收起渠道列表' : '展开渠道列表',
+          onClick: () => setRailExpanded(v => !v),
+        }, railExpanded ? '收起' : '展开'),
         React.createElement('div', { className: 'dim-jh-railScroll' },
           // 侧栏渠道搜索框：放在可滚动列表顶部，不占底部操作行。
           // 受控输入，值来自 providerQuery；清空按钮仅在有输入时出现。

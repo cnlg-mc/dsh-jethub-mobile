@@ -160,11 +160,19 @@ describe('样式', () => {
     expect(css).toMatch(/\.dim-jh-providerSub \{[^}]*text-overflow: ellipsis/)
   })
 
-  it('窄屏：置顶块展平进横向标签条、用竖线隔开、副标题收起', () => {
-    const block = css.slice(css.indexOf('@media (max-width: 720px) {\n  .dim-jh-layout'))
-    const narrow = block.slice(0, block.indexOf('\n}\n'))
-    expect(narrow).toMatch(/\.dim-jh-railPinned \{ display: contents; \}/)
-    expect(narrow).toMatch(/\.dim-jh-providerRow\[data-pinned="true"\] \{[^}]*border-right:/)
+  it('竖屏：置顶块纵向平铺、副标题收起（2026-11-29 竖屏改纵向列表后）', () => {
+    // css 已剥注释，剥后 @media 与 .dim-jh-layout 之间可能留空行 ⇒ 用正则定位
+    // 含 .dim-jh-layout 的那个 media（第一个 720px media 是 globalStats，不是主布局）。
+    const layoutAt = css.search(/@media \(max-width: 720px\) \{[\s\S]{0,40}\.dim-jh-layout/)
+    expect(layoutAt, '找不到含 .dim-jh-layout 的竖屏 media').toBeGreaterThan(-1)
+    const block = css.slice(layoutAt)
+    // 用竖屏段内第一条弹窗规则作为「主布局段」结束锚点。
+    const narrow = block.slice(0, block.indexOf('.dim-jh-modalOverlay {'))
+    // 竖屏渠道列表改成纵向可折叠列表（不再是旧横向标签条），置顶块恢复 grid 平铺。
+    expect(narrow).toMatch(/\.dim-jh-railPinned \{ display: grid; gap: 6px; \}/)
     expect(narrow).toMatch(/\.dim-jh-providerSub \{ display: none; \}/)
+    // 展开把手存在且两种状态有不同宽度（收起 44px / 展开 200px）。
+    expect(narrow).toMatch(/\.dim-jh-railExpand \{[^}]*\}/)
+    expect(narrow).toMatch(/\.dim-jh-rail\[data-expanded="true"\] \{[^}]*width: 200px/)
   })
 })
