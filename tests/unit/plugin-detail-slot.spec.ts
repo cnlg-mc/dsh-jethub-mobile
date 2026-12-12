@@ -59,6 +59,65 @@ describe('插件详情页槽位接线', () => {
     // 重复声明会造成「同一模块有两个提供方」。
     expect(pkg.dsh.client.external ?? []).not.toContain('@deepseek-ai/dsh-client-ui-primitives')
   })
+
+  /**
+   * ⚠️⚠️ **旧包名不得残留在客户端源码里**（2026-12-13 真实报障）。
+   *
+   * ## 症状
+   *
+   * 用户在网页版「设置 → 插件 → Jet Hub」里**找不到「面板入口」那张卡**，
+   * 于是无法把入口切到侧栏 ⇒ 主导航里没有 Jet Hub 那一行。
+   *
+   * ## 根因
+   *
+   * `plugins.bundle.config` 槽的 `key` 写的是旧包名 `dsh-providers-hub`，
+   * 而宿主按**当前包名**（`dsh-jethub-mobile`）查表 ⇒ 卡片**静默不渲染**
+   * （无报错、无日志）。同一个包里 `data-plugin` 与账本页签 id 也留着旧名。
+   *
+   * ## 为什么要有这条守卫
+   *
+   * 同一个漂移已经发生过两次（`PLUGIN_ID` 一次、槽位 key 一次），每次都是
+   * 「改名时改了 package.json，忘了改源码里的字面量」。而这类失配**编译全绿、
+   * 测试也可能全绿**（只要没有守卫断言它）⇒ 只能靠一条显式判据钉死。
+   *
+   * ⚠️ 判据必须**剥注释**再查：文档与历史记录里提到旧包名是正常的
+   *    （AGENTS.md 明说「文档正文里出现的旧名多半是历史实测记录」）。
+   */
+  it('⚠️⚠️ 客户端源码里不得残留旧包名（静默不渲染的第二类根因）', () => {
+    const files = [
+      'plugin-src/client/index.js',
+      'plugin-src/client/panel-entry.js',
+      'plugin-src/client/ledger-tab.js',
+      'plugin-src/client/jet-hub-styles.js',
+      'plugin-src/client/provider-icons.js',
+      'plugin-src/client/provider-toggle.js',
+      'plugin-src/client/settings-card.js',
+      'plugin-src/client/jet-hub.js',
+    ]
+    const stale = ['dsh-providers-hub', 'dsh-codearts-auth']
+    const offenders: string[] = []
+    for (const file of files) {
+      const bare = read(file)
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/\/\/[^\n]*/g, '')
+      for (const name of stale) {
+        if (bare.includes(name)) offenders.push(`${file} → ${name}`)
+      }
+    }
+    expect(offenders, `客户端源码里残留旧包名：${offenders.join(', ')}`).toEqual([])
+  })
+
+  /**
+   * ⚠️ **槽位 key / data-plugin / 账本页签 id 必须带当前包名**。
+   *
+   * 上一条只能查出「有旧名残留」，查不出「漏写包名」（比如写成 `jet-hub`）。
+   * 这条正向要求三处都**以包名为前缀**，才能保证宿主按包名查表时命中。
+   */
+  it('⚠️ 槽位 key / data-plugin / 账本页签 id 都以当前包名为前缀', () => {
+    expect(indexSource).toContain(`key: '${pkg.name}'`)
+    expect(read('plugin-src/client/panel-entry.js')).toContain(`'data-plugin': '${pkg.name}'`)
+    expect(read('plugin-src/client/ledger-tab.js')).toContain(`'${pkg.name}/ledger'`)
+  })
 })
 
 /**

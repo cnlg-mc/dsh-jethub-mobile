@@ -80,7 +80,7 @@ import { withErrorBoundary } from './error-boundary.js';
  * `kind` 是「哪一类页面」（同一个 `kind` 可以有多个 id，比如编辑器的多种渲染器）。
  * 本功能只有一个实现，但**不能**因此把两者合并 —— 宿主两处 API 语义不同。
  */
-export const LEDGER_TAB_ID = 'dsh-providers-hub/ledger';
+export const LEDGER_TAB_ID = 'dsh-jethub-mobile/ledger';
 
 /** 标签页类型 kind（页面种类；引导卡不靠它派发，但宿主必须能登记）。 */
 export const LEDGER_TAB_KIND = 'jet-hub-ledger';
